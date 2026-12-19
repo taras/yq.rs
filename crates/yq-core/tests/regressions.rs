@@ -131,3 +131,25 @@ fn json_rejects_a_leading_bom_but_preserves_it_in_strings() {
         "\u{feff}Ada\n"
     );
 }
+
+#[test]
+fn block_scalar_at_end_of_input_without_line_break_has_no_final_newline() {
+    let mut json = EvalOptions::default();
+    json.output_format = Format::Json;
+    json.indent = 0;
+    for (input, expected) in [
+        ("a: |\n  x", "\"x\"\n"),
+        ("a: |\n  x\n  y", "\"x\\ny\"\n"),
+        ("a: |+\n  x", "\"x\"\n"),
+        ("a: >\n  x\n  y", "\"x y\"\n"),
+        ("a: |\n  x\n  ", "\"x\\n\"\n"),
+        ("a: |\n  x\n", "\"x\\n\"\n"),
+    ] {
+        assert_eq!(eval(".a", input, json.clone()), expected, "{input:?}");
+    }
+    assert_eq!(
+        eval(".", "a: |\n  x", EvalOptions::default()),
+        "a: |-\n  x\n"
+    );
+    assert_eq!(eval("\"b: |\\n  x\" | from_yaml | .b", "", json), "\"x\"\n");
+}
